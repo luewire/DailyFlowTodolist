@@ -8,20 +8,18 @@ import { useWorkoutStore, type Exercise } from '@/store/workoutStore';
 import { useTaskStore } from '@/store/taskStore';
 import { calculateStreak } from '@/lib/utils/streak';
 import {
-  ChevronDown,
-  ChevronUp,
   Flame,
   Play,
+  Pause,
   Check,
   Flower2,
   BicepsFlexed,
   Droplet,
-  Target,
   Clock,
-  Activity,
   PersonStanding,
   List,
-  LucideIcon
+  Minus,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -34,13 +32,13 @@ export default function FocusPage() {
   const { tasks, fetchTasks, toggleComplete } = useTaskStore();
 
   const [initialMinutes, setInitialMinutes] = useState(25);
-  const [timeLeft, setTimeLeft] = useState(25 * 60); // in seconds
+  const [timeLeft, setTimeLeft] = useState(25 * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [showCompletion, setShowCompletion] = useState(false);
   const [expandedHabit, setExpandedHabit] = useState<string | null>(null);
   const [selectedHabit, setSelectedHabit] = useState<string | null>(null);
-  const [selectedExercise, setSelectedExercise] = useState<{ id: string, name: string } | null>(null);
-  const [selectedTask, setSelectedTask] = useState<{ id: string, title: string } | null>(null);
+  const [selectedExercise, setSelectedExercise] = useState<{ id: string; name: string } | null>(null);
+  const [selectedTask, setSelectedTask] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -58,75 +56,68 @@ export default function FocusPage() {
     const runningTotal = getWeeklyTotal('running');
     const workoutProgress = getWorkoutProgress();
 
-    // Calculate streaks
     const waterStreak = weeklyWater ? calculateStreak(weeklyWater.days) : 0;
     const meditationStreak = habits['meditation'] ? calculateStreak(habits['meditation'].days) : 0;
     const runningStreak = habits['running'] ? calculateStreak(habits['running'].days) : 0;
 
     const workoutDailyData = getWorkoutDaily();
-    const workoutStreakValue = calculateStreak(workoutDailyData.map(d => ({
-      day: d.day,
-      total: d.completed,
-      goal: 1
-    })));
+    const workoutStreakValue = calculateStreak(
+      workoutDailyData.map((d) => ({
+        day: d.day,
+        total: d.completed,
+        goal: 1,
+      }))
+    );
 
     return [
       {
         id: 'meditation',
         name: 'Meditation',
         icon: Flower2,
-        iconBg: 'rgba(232, 130, 94, 0.2)',
         streak: meditationStreak,
         progress: meditationProgress.percentage,
-        color: '#E8825E',
       },
       {
         id: 'workout',
         name: 'Workout',
         icon: BicepsFlexed,
-        iconBg: 'rgba(74, 144, 217, 0.2)',
         streak: workoutStreakValue,
         progress: workoutProgress.percentage,
-        color: '#4A90D9',
-        exercises: workoutDailyData[(new Date().getDay() + 6) % 7]?.exercises || []
+        exercises: workoutDailyData[(new Date().getDay() + 6) % 7]?.exercises || [],
       },
       {
         id: 'running',
         name: 'Running',
         icon: PersonStanding,
-        iconBg: 'rgba(0, 230, 118, 0.2)',
         streak: runningStreak,
         progress: Math.min(100, Math.round((runningTotal / 5) * 100)),
-        color: '#00E676',
       },
       {
         id: 'water',
         name: 'Drink Water',
         icon: Droplet,
-        iconBg: 'rgba(0, 230, 118, 0.2)',
         streak: waterStreak,
         progress: waterProgress.percentage,
-        color: '#00E676',
       },
       {
         id: 'tasks',
         name: 'Daily Tasks',
         icon: List,
-        iconBg: 'rgba(0, 230, 118, 0.2)',
         streak: 0,
-        progress: tasks.length > 0 ? Math.round((tasks.filter(t => t.completed).length / tasks.length) * 100) : 0,
-        color: '#00E676',
-        items: tasks.filter(t => !t.completed)
-      }
+        progress:
+          tasks.length > 0
+            ? Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100)
+            : 0,
+        items: tasks.filter((t) => !t.completed),
+      },
     ];
-  }, [habits, weeklyWater, weeklyWorkout, tasks, getWaterProgress, getHabitProgress, getWorkoutProgress, getWorkoutDaily]);
+  }, [habits, weeklyWater, weeklyWorkout, tasks, getWaterProgress, getHabitProgress, getWorkoutProgress, getWorkoutDaily, getWeeklyTotal]);
 
-  // Timer countdown effect
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isRunning && timeLeft > 0) {
       interval = setInterval(() => {
-        setTimeLeft(prev => {
+        setTimeLeft((prev) => {
           if (prev <= 1) {
             setIsRunning(false);
             setShowCompletion(true);
@@ -151,7 +142,7 @@ export default function FocusPage() {
     setExpandedHabit(expandedHabit === habitId ? null : habitId);
   };
 
-  const selectHabit = (habitId: string, item?: { id: string, name?: string, title?: string }) => {
+  const selectHabit = (habitId: string, item?: { id: string; name?: string; title?: string }) => {
     setSelectedHabit(habitId);
     if (habitId === 'workout') {
       setSelectedExercise(item ? { id: item.id, name: item.name || '' } : null);
@@ -178,13 +169,13 @@ export default function FocusPage() {
   const handleDone = async () => {
     if (user && selectedHabit) {
       if (selectedHabit === 'meditation' || selectedHabit === 'running') {
-        const isRunning = selectedHabit === 'running';
-        const amount = isRunning ? 1.0 : initialMinutes;
-        const unit = isRunning ? 'km' : 'min';
-        const selectedName = isRunning ? 'Running' : 'Meditation';
+        const isRun = selectedHabit === 'running';
+        const amount = isRun ? 1.0 : initialMinutes;
+        const unit = isRun ? 'km' : 'min';
+        const selectedName = isRun ? 'Running' : 'Meditation';
         await addHabitLog(user.uid, selectedHabit, amount, unit, `${selectedName} Session`);
       } else if (selectedHabit === 'water') {
-        await addWater(user.uid, 250); // Default 250ml cup
+        await addWater(user.uid, 250);
       } else if (selectedHabit === 'workout' && selectedExercise) {
         await toggleExercise(selectedExercise.id);
       } else if (selectedHabit === 'tasks' && selectedTask) {
@@ -204,104 +195,58 @@ export default function FocusPage() {
   const displaySeconds = timeLeft % 60;
 
   if (showCompletion) {
-    const selectedHabitData = displayHabits.find(h => h.id === selectedHabit);
+    const selectedHabitData = displayHabits.find((h) => h.id === selectedHabit);
     const completedName = selectedTask?.title || selectedExercise?.name || selectedHabitData?.name || 'Session';
 
     return (
-      <div className="min-h-screen pb-28 px-5 animate-scale-up" style={{ background: 'var(--bg-primary)' }}>
-        <div className="pt-12 pb-6">
-          <p className="text-xs font-bold tracking-widest mb-1" style={{ color: 'var(--accent-green)' }}>
-            FOCUS
-          </p>
-          <h1 className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-            Session
+      <div className="py-4 animate-scale-up">
+        <div className="mb-8">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
+            Session Complete
           </h1>
         </div>
 
-        <div className="flex flex-col items-center pt-12">
-          <div className="relative mb-8">
-            <div
-              className="w-32 h-32 rounded-full flex items-center justify-center"
-              style={{
-                background: 'rgba(0, 230, 118, 0.1)',
-                border: '3px solid var(--accent-green)',
-              }}
-            >
-              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                <path
-                  d="M24 4L28 16H40L30 24L34 36L24 28L14 36L18 24L8 16H20L24 4Z"
-                  fill="var(--accent-green)"
-                />
-              </svg>
-            </div>
-            <div
-              className="absolute -top-2 -right-2 w-10 h-10 rounded-full flex items-center justify-center"
-              style={{ background: 'var(--accent-green)' }}
-            >
-              <Check size={20} style={{ color: 'var(--bg-primary)' }} strokeWidth={3} />
-            </div>
+        <div className="flex flex-col items-center pt-4">
+          <div className="w-20 h-20 rounded-full bg-accent text-accent-ink flex items-center justify-center mb-6">
+            <Check size={34} strokeWidth={2.5} aria-hidden="true" />
           </div>
 
-          <h2 className="text-4xl font-bold mb-3 text-center" style={{ color: 'var(--text-primary)' }}>
-            {completedName} Completed!
+          <h2 className="text-2xl font-semibold mb-2 text-center text-ink">
+            {completedName} completed
           </h2>
-          <p className="text-center text-base mb-12 max-w-sm" style={{ color: 'var(--text-muted)' }}>
-            Incredible work! You've successfully finished your {selectedHabit === 'workout' || selectedHabit === 'tasks' ? 'session' : 'focus'} session.
+          <p className="text-center text-sm mb-8 max-w-sm text-muted">
+            You’ve finished your {selectedHabit === 'workout' || selectedHabit === 'tasks' ? 'session' : 'focus'} block.
           </p>
 
-          <div
-            className="w-full rounded-2xl p-6 mb-12 border"
-            style={{
-              background: 'var(--bg-card)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <div className="flex items-center gap-4 mb-6 pb-6 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: 'rgba(0, 230, 118, 0.1)' }}
-              >
-                <Clock size={24} style={{ color: 'var(--accent-green)' }} />
+          <div className="w-full rounded-card p-5 mb-8 border border-rule bg-paper-2 divide-y divide-rule">
+            <div className="flex items-center gap-3.5 pb-4">
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-paper-3 text-ink">
+                <Clock size={18} aria-hidden="true" />
               </div>
               <div className="flex-1">
-                <p className="text-base" style={{ color: 'var(--text-muted)' }}>
-                  Time Focused
-                </p>
+                <p className="text-sm text-muted">Time focused</p>
               </div>
-              <span className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              <span className="text-lg font-semibold text-ink num">
                 {initialMinutes}:00
               </span>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: selectedHabitData?.iconBg }}
-              >
-                {selectedHabitData && (
-                  <selectedHabitData.icon size={24} style={{ color: selectedHabitData.color }} />
-                )}
+            <div className="flex items-center gap-3.5 pt-4">
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-paper-3 text-ink">
+                {selectedHabitData && <selectedHabitData.icon size={18} aria-hidden="true" />}
               </div>
               <div className="flex-1">
-                <p className="text-base" style={{ color: 'var(--text-muted)' }}>
+                <p className="text-sm text-muted">
                   {selectedHabit === 'tasks' ? 'Task' : 'Habit'}
                 </p>
               </div>
-              <span className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              <span className="text-base font-semibold text-ink">
                 {completedName}
               </span>
             </div>
           </div>
 
-          <Button
-            onClick={handleDone}
-            className="w-full py-5 text-xl font-bold shadow-2xl rounded-2xl"
-            style={{
-              background: 'var(--accent-green)',
-              color: 'var(--bg-primary)',
-              boxShadow: '0 8px 32px rgba(0, 230, 118, 0.4)',
-            }}
-          >
+          <Button onClick={handleDone} size="lg" className="w-full">
             Done
           </Button>
         </div>
@@ -310,35 +255,38 @@ export default function FocusPage() {
   }
 
   return (
-    <div className="min-h-screen pb-28 px-5" style={{ background: 'var(--bg-primary)' }}>
-      <div className="pt-6 sm:pt-12 pb-4 sm:pb-6 text-center">
-        <p className="text-[10px] sm:text-xs font-bold tracking-widest mb-1" style={{ color: 'var(--accent-green)' }}>
-          FOCUS
-        </p>
-        <h1 className="text-3xl sm:text-4xl font-bold" style={{ color: 'var(--text-primary)' }}>
-          Timer
+    <div className="py-2 sm:py-4">
+      <div className="mb-4 text-center">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
+          Focus Timer
         </h1>
       </div>
 
-      <div className="flex items-center justify-center py-6 sm:py-12 mb-4 sm:mb-8 mt-2 sm:mt-4">
+      {/* Timer Dial */}
+      <div className="flex items-center justify-center py-6 mb-6">
         <button
+          type="button"
           onClick={() => adjustMinutes(-5)}
-          className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full transition-all active:scale-95 border border-white/5"
-          style={{ background: 'var(--bg-card)', color: 'rgba(255,255,255,0.6)' }}
+          aria-label="Decrease timer by 5 minutes"
           disabled={isRunning}
+          className="w-11 h-11 flex items-center justify-center rounded-full border border-rule bg-paper-2 text-ink hover:bg-paper-3 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
-          <span className="text-xl sm:text-2xl">−</span>
+          <Minus size={18} aria-hidden="true" />
         </button>
 
-        <div className="mx-4 sm:mx-8 relative w-60 h-60 sm:w-72 sm:h-72">
-          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 288 288">
+        <div className="mx-5 sm:mx-8 relative w-56 h-56 sm:w-64 sm:h-64">
+          <svg
+            className="w-full h-full transform -rotate-90"
+            viewBox="0 0 288 288"
+            aria-hidden="true"
+          >
             <circle
               cx="144"
               cy="144"
               r="130"
               fill="none"
-              strokeWidth="4"
-              style={{ stroke: 'rgba(255, 255, 255, 0.05)' }}
+              strokeWidth="5"
+              style={{ stroke: 'var(--color-paper-3)' }}
             />
             <circle
               cx="144"
@@ -348,7 +296,7 @@ export default function FocusPage() {
               strokeWidth="6"
               strokeLinecap="round"
               style={{
-                stroke: 'var(--accent-green)',
+                stroke: 'var(--color-accent)',
                 strokeDasharray: `${2 * Math.PI * 130}`,
                 strokeDashoffset: `${2 * Math.PI * 130 * (timeLeft / (initialMinutes * 60))}`,
                 transition: isRunning ? 'none' : 'stroke-dashoffset 0.3s ease',
@@ -357,199 +305,179 @@ export default function FocusPage() {
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-5xl sm:text-7xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
+            <span className="text-5xl sm:text-6xl font-semibold tabular-nums text-ink font-outlier">
               {String(displayMinutes).padStart(2, '0')}:{String(displaySeconds).padStart(2, '0')}
             </span>
-            <p className="text-[10px] sm:text-sm tracking-widest mt-2 sm:mt-4 opacity-40 font-bold" style={{ color: 'var(--text-primary)' }}>
-              FOCUS TIME
+            <p className="text-xs mt-2 text-muted">
+              Focus time
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={() => adjustMinutes(5)}
-          className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full transition-all active:scale-95 border border-white/5"
-          style={{ background: 'var(--bg-card)', color: 'rgba(255,255,255,0.6)' }}
+          aria-label="Increase timer by 5 minutes"
           disabled={isRunning}
+          className="w-11 h-11 flex items-center justify-center rounded-full border border-rule bg-paper-2 text-ink hover:bg-paper-3 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
-          <span className="text-xl sm:text-2xl">+</span>
+          <Plus size={18} aria-hidden="true" />
         </button>
       </div>
 
+      {/* Focus Target Selection */}
       <div className="mb-6">
-        <div className="flex items-center justify-between mb-6 px-1">
-          <h3 className="text-sm font-bold tracking-widest uppercase opacity-60" style={{ color: 'var(--text-primary)' }}>
-            SELECT FOCUS
-          </h3>
+        <div className="flex items-center justify-between mb-3.5">
+          <h2 className="text-base font-semibold text-ink">
+            Select focus
+          </h2>
+          <span className="text-xs text-muted">
+            {selectedHabit ? 'Ready to start' : 'Pick one to begin'}
+          </span>
         </div>
 
-        <div className="space-y-4">
-          {displayHabits.map((habit) => (
-            <div key={habit.id}>
-              <button
-                onClick={() => {
-                  if ((habit.exercises && habit.exercises.length > 0) || (habit.items && habit.items.length > 0)) {
-                    toggleHabitExpand(habit.id);
-                  } else {
-                    selectHabit(habit.id);
-                  }
-                }}
-                className={`w-full rounded-3xl p-5 border transition-all ${selectedHabit === habit.id && !selectedExercise && !selectedTask ? 'ring-2' : ''
+        <div className="space-y-2.5">
+          {displayHabits.map((habit) => {
+            const isSelected = selectedHabit === habit.id && !selectedExercise && !selectedTask;
+
+            return (
+              <div key={habit.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      (habit.exercises && habit.exercises.length > 0) ||
+                      (habit.items && habit.items.length > 0)
+                    ) {
+                      toggleHabitExpand(habit.id);
+                    } else {
+                      selectHabit(habit.id);
+                    }
+                  }}
+                  className={`w-full rounded-card p-4 border transition-colors cursor-pointer text-left ${
+                    isSelected
+                      ? 'bg-accent-wash border-accent'
+                      : 'bg-paper-2 border-rule hover:border-rule-2'
                   }`}
-                style={{
-                  background: 'var(--bg-card)',
-                  borderColor: (selectedHabit === habit.id && !selectedExercise && !selectedTask) ? 'rgba(0, 230, 118, 0.3)' : 'var(--border-subtle)',
-                  ...(selectedHabit === habit.id && !selectedExercise && !selectedTask
-                    ? { '--tw-ring-color': 'var(--accent-green)' } as React.CSSProperties
-                    : {}),
-                }}
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0"
-                    style={{ background: habit.iconBg }}
-                  >
-                    <habit.icon size={28} style={{ color: habit.color }} />
-                  </div>
-
-                  <div className="flex-1 text-left">
-                    <p className="text-lg font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-                      {habit.name}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {habit.id !== 'tasks' ? (
-                        <>
-                          <Flame size={14} style={{ color: 'var(--accent-green)' }} />
-                          <span className="text-xs font-bold opacity-60" style={{ color: 'var(--text-primary)' }}>
-                            {habit.streak > 0 ? `${habit.streak} day streak` : 'No streak yet'}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-xs font-bold opacity-60" style={{ color: 'var(--text-primary)' }}>
-                          {habit.items?.length || 0} tasks remaining
-                        </span>
-                      )}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 bg-paper-3 text-ink">
+                      <habit.icon size={20} aria-hidden="true" />
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold" style={{ color: habit.color }}>{habit.progress}%</span>
-                      <div className="w-16 h-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm sm:text-base font-semibold mb-0.5 text-ink">
+                        {habit.name}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {habit.id !== 'tasks' ? (
+                          <>
+                            <Flame size={13} className="text-muted" aria-hidden="true" />
+                            <span className="text-xs text-muted num">
+                              {habit.streak > 0 ? `${habit.streak} day streak` : 'No streak yet'}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted num">
+                            {habit.items?.length || 0} tasks remaining
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 flex-shrink-0">
+                      <span className="text-xs font-semibold text-ink num">
+                        {habit.progress}%
+                      </span>
+                      <div className="w-14 h-1.5 rounded-full bg-paper-3 overflow-hidden">
                         <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${habit.progress}%`,
-                            background: habit.color,
-                          }}
+                          className="h-full rounded-full bg-accent"
+                          style={{ width: `${habit.progress}%` }}
                         />
                       </div>
                     </div>
-                    {/* Arrow removed per user feedback for a cleaner look */}
                   </div>
-                </div>
-              </button>
+                </button>
 
-              {expandedHabit === habit.id && (
-                <div className="mt-2 ml-6 space-y-2 animate-expand animate-stagger">
-                  {habit.exercises?.map((exercise: Exercise) => {
-                    const isExerciseCompleted = weeklyWorkout?.completedExercises.includes(exercise.id);
-                    return (
-                      <button
-                        key={exercise.id}
-                        onClick={() => {
-                          selectHabit(habit.id, { id: exercise.id, name: exercise.name });
-                        }}
-                        className={`w-full rounded-2xl p-4 border transition-all flex items-center gap-4 ${selectedExercise?.id === exercise.id ? 'ring-2' : ''
+                {expandedHabit === habit.id && (
+                  <div className="mt-2 ml-4 space-y-2 animate-expand animate-stagger">
+                    {habit.exercises?.map((exercise: Exercise) => {
+                      const isExerciseCompleted = weeklyWorkout?.completedExercises.includes(exercise.id);
+                      const isPicked = selectedExercise?.id === exercise.id;
+                      return (
+                        <button
+                          type="button"
+                          key={exercise.id}
+                          onClick={() => selectHabit(habit.id, { id: exercise.id, name: exercise.name })}
+                          className={`w-full rounded-card p-3.5 border transition-colors flex items-center gap-3 cursor-pointer ${
+                            isPicked
+                              ? 'bg-accent-wash border-accent'
+                              : 'bg-paper-2 border-rule hover:border-rule-2'
                           }`}
-                        style={{
-                          background: selectedExercise?.id === exercise.id ? 'rgba(0, 230, 118, 0.05)' : 'rgba(255,255,255,0.02)',
-                          borderColor: isExerciseCompleted ? 'var(--accent-green)' : 'var(--border-subtle)',
-                          ...(selectedExercise?.id === exercise.id
-                            ? { '--tw-ring-color': 'var(--accent-green)' } as React.CSSProperties
-                            : {}),
-                        }}
-                      >
-                        <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                          style={{ background: 'rgba(255,255,255,0.05)' }}
                         >
-                          <BicepsFlexed size={20} className="opacity-60" style={{ color: habit.color }} />
-                        </div>
-                        <span className="flex-1 text-left text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                          {exercise.name}
-                        </span>
-                        <div
-                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${isExerciseCompleted ? '' : 'border-2'
+                          <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-paper-3 text-ink-2">
+                            <BicepsFlexed size={17} aria-hidden="true" />
+                          </div>
+                          <span className="flex-1 text-left text-sm font-medium text-ink">
+                            {exercise.name}
+                          </span>
+                          <div
+                            className={`w-6 h-6 rounded-full flex items-center justify-center border ${
+                              isExerciseCompleted
+                                ? 'bg-accent border-accent text-accent-ink'
+                                : 'border-rule-2 bg-transparent'
                             }`}
-                          style={{
-                            background: isExerciseCompleted ? 'var(--accent-green)' : 'transparent',
-                            borderColor: 'rgba(255,255,255,0.1)',
-                          }}
+                          >
+                            {isExerciseCompleted && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                    {habit.items?.map((task) => {
+                      const isPicked = selectedTask?.id === task.id;
+                      return (
+                        <button
+                          type="button"
+                          key={task.id}
+                          onClick={() => selectHabit(habit.id, { id: task.id, title: task.title })}
+                          className={`w-full rounded-card p-3.5 border transition-colors flex items-center gap-3 cursor-pointer ${
+                            isPicked
+                              ? 'bg-accent-wash border-accent'
+                              : 'bg-paper-2 border-rule hover:border-rule-2'
+                          }`}
                         >
-                          {isExerciseCompleted && (
-                            <Check size={16} style={{ color: 'var(--bg-primary)' }} strokeWidth={4} />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                  {habit.items?.map((task) => (
-                    <button
-                      key={task.id}
-                      onClick={() => {
-                        selectHabit(habit.id, { id: task.id, title: task.title });
-                      }}
-                      className={`w-full rounded-2xl p-4 border transition-all flex items-center gap-4 ${selectedTask?.id === task.id ? 'ring-2' : ''
-                        }`}
-                      style={{
-                        background: selectedTask?.id === task.id ? 'rgba(0, 230, 118, 0.05)' : 'rgba(255,255,255,0.02)',
-                        borderColor: 'var(--border-subtle)',
-                        ...(selectedTask?.id === task.id
-                          ? { '--tw-ring-color': 'var(--accent-green)' } as React.CSSProperties
-                          : {}),
-                      }}
-                    >
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'rgba(255,255,255,0.05)' }}
-                      >
-                        <List size={20} className="opacity-60" style={{ color: habit.color }} />
-                      </div>
-                      <span className="flex-1 text-left text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                        {task.title}
-                      </span>
-                      <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center border-2"
-                        style={{
-                          borderColor: 'rgba(255,255,255,0.1)',
-                        }}
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+                          <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-paper-3 text-ink-2">
+                            <List size={17} aria-hidden="true" />
+                          </div>
+                          <span className="flex-1 text-left text-sm font-medium text-ink">
+                            {task.title}
+                          </span>
+                          <div className="w-6 h-6 rounded-full border border-rule-2" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {(selectedHabit) && (
+      {/* Play / Pause Floating Action Button */}
+      {selectedHabit && (
         <button
+          type="button"
           onClick={isRunning ? pauseTimer : startTimer}
-          className="fixed bottom-24 right-8 w-20 h-20 rounded-full shadow-2xl flex items-center justify-center transition-all active:scale-95 z-40"
-          style={{
-            background: 'var(--accent-green)',
-            boxShadow: '0 8px 32px rgba(0, 230, 118, 0.6)',
-          }}
+          aria-label={isRunning ? 'Pause timer' : 'Start timer'}
+          className="fixed bottom-24 right-5 sm:right-8 w-14 h-14 rounded-full bg-accent text-accent-ink hover:bg-accent-2 flex items-center justify-center transition-colors transition-transform active:scale-95 z-40 cursor-pointer"
+          style={{ boxShadow: 'var(--shadow-raised)' }}
         >
           {isRunning ? (
-            <div className="flex gap-1.5">
-              <div className="w-2 h-8 rounded-full" style={{ background: 'var(--bg-primary)' }} />
-              <div className="w-2 h-8 rounded-full" style={{ background: 'var(--bg-primary)' }} />
-            </div>
+            <Pause size={24} aria-hidden="true" />
           ) : (
-            <Play size={36} style={{ color: 'var(--bg-primary)' }} fill="var(--bg-primary)" />
+            <Play size={24} className="ml-0.5" fill="currentColor" aria-hidden="true" />
           )}
         </button>
       )}

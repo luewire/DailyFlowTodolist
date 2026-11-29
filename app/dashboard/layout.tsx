@@ -22,17 +22,17 @@ export default function DashboardLayout({
 
   if (loading) {
     return (
-      <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
-        <div className="px-5 pt-12 pb-4">
-          <div className="h-4 w-24 rounded animate-pulse mb-2" style={{ background: 'var(--bg-card)' }}></div>
-          <div className="h-7 w-36 rounded animate-pulse" style={{ background: 'var(--bg-card)' }}></div>
+      <div className="min-h-dvh bg-paper">
+        <div className="px-5 pt-8 pb-4 md:px-8 md:max-w-3xl md:mx-auto">
+          <div className="h-4 w-32 rounded bg-paper-3 animate-pulse mb-2" />
+          <div className="h-7 w-44 rounded bg-paper-3 animate-pulse" />
         </div>
-        <main className="px-5 py-4">
+        <main className="px-5 py-4 md:px-8 md:max-w-3xl md:mx-auto">
           <div className="space-y-4">
-            <div className="h-12 w-full rounded-2xl animate-pulse" style={{ background: 'var(--bg-card)' }}></div>
-            <div className="h-32 w-full rounded-2xl animate-pulse" style={{ background: 'var(--bg-card)' }}></div>
-            <div className="h-20 w-full rounded-2xl animate-pulse" style={{ background: 'var(--bg-card)' }}></div>
-            <div className="h-20 w-full rounded-2xl animate-pulse" style={{ background: 'var(--bg-card)' }}></div>
+            <div className="h-14 w-full rounded-card bg-paper-2 border border-rule animate-pulse" />
+            <div className="h-32 w-full rounded-card bg-paper-2 border border-rule animate-pulse" />
+            <div className="h-20 w-full rounded-card bg-paper-2 border border-rule animate-pulse" />
+            <div className="h-20 w-full rounded-card bg-paper-2 border border-rule animate-pulse" />
           </div>
         </main>
       </div>
@@ -44,9 +44,9 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
+    <div className="min-h-dvh bg-paper text-ink">
       <Header />
-      <main className="px-5 pb-28 md:px-8 md:max-w-4xl md:mx-auto">
+      <main id="main" className="px-5 pb-28 md:px-8 md:max-w-3xl md:mx-auto">
         {children}
       </main>
       <BottomNav />

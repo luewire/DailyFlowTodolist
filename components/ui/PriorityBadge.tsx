@@ -5,24 +5,23 @@ interface PriorityBadgeProps {
 }
 
 export function PriorityBadge({ priority }: PriorityBadgeProps) {
-  const styles: Record<Priority, { bg: string; text: string; border: string }> = {
-    high: { bg: 'rgba(232, 90, 90, 0.15)', text: '#E85A5A', border: 'rgba(232, 90, 90, 0.3)' },
-    medium: { bg: 'rgba(245, 200, 66, 0.15)', text: '#F5C842', border: 'rgba(245, 200, 66, 0.3)' },
-    low: { bg: 'rgba(0, 230, 118, 0.15)', text: '#00E676', border: 'rgba(0, 230, 118, 0.3)' },
+  const styles: Record<Priority, string> = {
+    high: 'bg-accent text-accent-ink border-accent',
+    medium: 'bg-paper-3 text-ink border-rule-2',
+    low: 'bg-paper-2 text-muted border-rule',
   };
 
-  const s = styles[priority];
+  const labels: Record<Priority, string> = {
+    high: 'High',
+    medium: 'Medium',
+    low: 'Low',
+  };
 
   return (
     <span
-      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border"
-      style={{
-        background: s.bg,
-        color: s.text,
-        borderColor: s.border,
-      }}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${styles[priority]}`}
     >
-      {priority}
+      {labels[priority]}
     </span>
   );
 }

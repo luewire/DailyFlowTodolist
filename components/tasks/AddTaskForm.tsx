@@ -28,29 +28,24 @@ export function AddTaskForm({ onAdd, onCancel }: AddTaskFormProps) {
   };
 
   return (
-    <div
-      className="rounded-2xl p-5 border"
-      style={{
-        background: 'var(--bg-elevated)',
-        borderColor: 'var(--border-subtle)',
-      }}
-    >
+    <div className="rounded-card p-5 border border-rule bg-paper-2">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-          Add New Task
+        <h3 className="text-base font-semibold text-ink">
+          Add new task
         </h3>
         <button
+          type="button"
           onClick={onCancel}
-          className="p-1 rounded-lg transition-colors"
-          style={{ color: 'var(--text-muted)' }}
+          aria-label="Close form"
+          className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper-3 transition-colors cursor-pointer"
         >
-          <X size={20} />
+          <X size={18} aria-hidden="true" />
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Task Title"
+          label="Task title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What needs to be done?"
@@ -59,41 +54,41 @@ export function AddTaskForm({ onAdd, onCancel }: AddTaskFormProps) {
         />
 
         <div>
-          <label
-            className="block text-sm font-medium mb-2"
-            style={{ color: 'var(--text-secondary)' }}
-          >
+          <span className="block text-sm font-medium mb-1.5 text-ink-2">
             Priority
-          </label>
-          <div className="flex gap-2">
-            {(['low', 'medium', 'high'] as Priority[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPriority(p)}
-                className="flex-1 py-2 px-4 rounded-xl font-medium text-sm transition-all border"
-                style={{
-                  background: priority === p ? 'rgba(0, 230, 118, 0.15)' : 'var(--bg-card)',
-                  borderColor: priority === p ? 'var(--accent-green)' : 'var(--border-subtle)',
-                  color: priority === p ? 'var(--accent-green)' : 'var(--text-secondary)',
-                }}
-              >
-                {p.charAt(0).toUpperCase() + p.slice(1)}
-              </button>
-            ))}
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {(['low', 'medium', 'high'] as Priority[]).map((p) => {
+              const isSelected = priority === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPriority(p)}
+                  aria-pressed={isSelected}
+                  className={`min-h-[40px] px-3 rounded-input font-medium text-sm transition-colors border cursor-pointer ${
+                    isSelected
+                      ? 'bg-accent text-accent-ink border-accent'
+                      : 'bg-paper-2 text-ink-2 border-rule hover:bg-paper-3'
+                  }`}
+                >
+                  {p.charAt(0).toUpperCase() + p.slice(1)}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <Input
-          label="Due Date (optional)"
+          label="Due date (optional)"
           type="date"
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
         />
 
-        <div className="flex gap-2 pt-2">
+        <div className="flex gap-2.5 pt-1">
           <Button type="submit" className="flex-1">
-            Add Task
+            Add task
           </Button>
           <Button type="button" variant="secondary" onClick={onCancel}>
             Cancel

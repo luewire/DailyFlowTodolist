@@ -1,15 +1,8 @@
 import { create } from 'zustand';
 import { db } from '@/app/config/firebase';
-import {
-  collection,
-  doc,
-  getDoc,
-  setDoc,
-  updateDoc,
-  Timestamp
-} from 'firebase/firestore';
+import { IS_DEMO_MODE } from '@/lib/demoMode';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// Weekly workout structure
 export interface Exercise {
   id: string;
   name: string;
@@ -24,9 +17,9 @@ export interface DayWorkout {
 
 export interface WeeklyWorkout {
   userId: string;
-  weekId: string; // ISO week format: YYYY-Wxx
+  weekId: string;
   workouts: DayWorkout[];
-  completedExercises: string[]; // exerciseId array (Firestore doesn't support Set)
+  completedExercises: string[];
 }
 
 interface WorkoutStore {
@@ -40,7 +33,12 @@ interface WorkoutStore {
   fetchMonthlyWorkouts: (userId: string) => Promise<void>;
   toggleExercise: (exerciseId: string) => Promise<void>;
   getWeeklyProgress: () => { completed: number; total: number; percentage: number };
-  getMonthlyProgress: () => { completed: number; total: number; percentage: number; weeks: { weekId: string; completed: number; total: number; percentage: number }[] };
+  getMonthlyProgress: () => {
+    completed: number;
+    total: number;
+    percentage: number;
+    weeks: { weekId: string; completed: number; total: number; percentage: number }[];
+  };
   getDailyProgress: () => { day: string; completed: number; total: number; percentage: number; exercises?: Exercise[] }[];
   getCurrentDayWorkout: () => DayWorkout | null;
   resetWeeklyWorkout: (userId: string) => Promise<void>;
@@ -48,7 +46,6 @@ interface WorkoutStore {
 
 const WORKOUTS_COLLECTION = 'workouts';
 
-// Helper functions
 const getISOWeekId = (date: Date = new Date()): string => {
   const year = date.getFullYear();
   const firstDayOfYear = new Date(year, 0, 1);
@@ -66,11 +63,9 @@ const getCurrentMonthWeeks = (): string[] => {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
 
-  // Find the first week of the month
   const firstWeekStart = new Date(firstDay);
   firstWeekStart.setDate(firstDay.getDate() - firstDay.getDay());
 
-  // Generate all weeks in the month
   let currentWeek = new Date(firstWeekStart);
   while (currentWeek <= lastDay) {
     const weekYear = currentWeek.getFullYear();
@@ -99,10 +94,10 @@ const getDefaultWeeklyWorkout = (userId: string): WeeklyWorkout => {
       {
         day: 'Monday',
         exercises: [
-          { id: 'mon-1', name: 'Pull Up', sets: '4', reps: 'semampunya (target 6–12)' },
+          { id: 'mon-1', name: 'Pull Up', sets: '4', reps: 'semampunya (target 6-12)' },
           { id: 'mon-2', name: 'Chin Up', sets: '3', reps: 'semampunya' },
           { id: 'mon-3', name: 'Negative Pull Up', sets: '3', reps: '6' },
-          { id: 'mon-4', name: 'Dead Hang', sets: '3', reps: '30–45 detik' },
+          { id: 'mon-4', name: 'Dead Hang', sets: '3', reps: '30-45 detik' },
         ],
       },
       {
@@ -152,13 +147,13 @@ const getDefaultWeeklyWorkout = (userId: string): WeeklyWorkout => {
       },
       {
         day: 'Sunday',
-        exercises: [
-          { id: 'sun-1', name: 'Rest / Stretching', sets: '1', reps: 'Full Recovery' },
-        ],
+        exercises: [{ id: 'sun-1', name: 'Rest / Stretching', sets: '1', reps: 'Full Recovery' }],
       },
     ],
   };
 };
+
+const demoKey = (weekId: string) => `dailyflow_demo_workout_${weekId}`;
 
 export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   weeklyWorkout: null,
@@ -169,8 +164,20 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
   fetchWeeklyWorkout: async (userId: string) => {
     set({ loading: true, error: null });
+    const currentWeekId = getISOWeekId();
+
+    if (IS_DEMO_MODE) {
+      const key = demoKey(currentWeekId);
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(key) : null;
+      const data: WeeklyWorkout = saved ? JSON.parse(saved) : getDefaultWeeklyWorkout(userId);
+      if (!saved && typeof window !== 'undefined') {
+        localStorage.setItem(key, JSON.stringify(data));
+      }
+      set({ weeklyWorkout: data, loading: false });
+      return;
+    }
+
     try {
-      const currentWeekId = getISOWeekId();
       const workoutRef = doc(db, WORKOUTS_COLLECTION, `${userId}_${currentWeekId}`);
       const workoutSnap = await getDoc(workoutRef);
 
@@ -178,7 +185,6 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         const data = workoutSnap.data() as WeeklyWorkout;
         set({ weeklyWorkout: data, loading: false });
       } else {
-        // Create new workout for this week
         const newWorkout = getDefaultWeeklyWorkout(userId);
         await setDoc(workoutRef, newWorkout);
         set({ weeklyWorkout: newWorkout, loading: false });
@@ -190,6 +196,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   },
 
   fetchPreviousWeeklyWorkout: async (userId: string) => {
+    if (IS_DEMO_MODE) {
+      set({ previousWeeklyWorkout: null });
+      return;
+    }
+
     try {
       const prevDate = new Date();
       prevDate.setDate(prevDate.getDate() - 7);
@@ -210,8 +221,21 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   },
 
   fetchMonthlyWorkouts: async (userId: string) => {
+    const monthWeeks = getCurrentMonthWeeks();
+
+    if (IS_DEMO_MODE) {
+      const workouts: WeeklyWorkout[] = monthWeeks.map((weekId) => {
+        const saved = typeof window !== 'undefined' ? localStorage.getItem(demoKey(weekId)) : null;
+        if (saved) return JSON.parse(saved);
+        const def = getDefaultWeeklyWorkout(userId);
+        def.weekId = weekId;
+        return def;
+      });
+      set({ monthlyWorkouts: workouts });
+      return;
+    }
+
     try {
-      const monthWeeks = getCurrentMonthWeeks();
       const workouts: WeeklyWorkout[] = [];
 
       for (const weekId of monthWeeks) {
@@ -221,7 +245,6 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         if (workoutSnap.exists()) {
           workouts.push(workoutSnap.data() as WeeklyWorkout);
         } else {
-          // Create default workout for past weeks
           const defaultWorkout = getDefaultWeeklyWorkout(userId);
           defaultWorkout.weekId = weekId;
           workouts.push(defaultWorkout);
@@ -239,28 +262,28 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const { weeklyWorkout } = get();
     if (!weeklyWorkout) return;
 
-    try {
-      const completedSet = new Set(weeklyWorkout.completedExercises);
+    const completedSet = new Set(weeklyWorkout.completedExercises);
+    if (completedSet.has(exerciseId)) {
+      completedSet.delete(exerciseId);
+    } else {
+      completedSet.add(exerciseId);
+    }
 
-      if (completedSet.has(exerciseId)) {
-        completedSet.delete(exerciseId);
-      } else {
-        completedSet.add(exerciseId);
+    const updatedCompleted = Array.from(completedSet);
+    const updatedWorkout = { ...weeklyWorkout, completedExercises: updatedCompleted };
+
+    if (IS_DEMO_MODE) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(demoKey(weeklyWorkout.weekId), JSON.stringify(updatedWorkout));
       }
+      set({ weeklyWorkout: updatedWorkout });
+      return;
+    }
 
-      const updatedCompleted = Array.from(completedSet);
+    try {
       const workoutRef = doc(db, WORKOUTS_COLLECTION, `${weeklyWorkout.userId}_${weeklyWorkout.weekId}`);
-
-      await updateDoc(workoutRef, {
-        completedExercises: updatedCompleted,
-      });
-
-      set({
-        weeklyWorkout: {
-          ...weeklyWorkout,
-          completedExercises: updatedCompleted,
-        },
-      });
+      await updateDoc(workoutRef, { completedExercises: updatedCompleted });
+      set({ weeklyWorkout: updatedWorkout });
     } catch (error) {
       console.error('Error toggling exercise:', error);
       set({ error: 'Failed to toggle exercise' });
@@ -271,10 +294,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const { weeklyWorkout } = get();
     if (!weeklyWorkout) return { completed: 0, total: 0, percentage: 0 };
 
-    const totalExercises = weeklyWorkout.workouts.reduce(
-      (sum, day) => sum + day.exercises.length,
-      0
-    );
+    const totalExercises = weeklyWorkout.workouts.reduce((sum, day) => sum + day.exercises.length, 0);
     const completedCount = weeklyWorkout.completedExercises.length;
     const percentage = totalExercises > 0 ? (completedCount / totalExercises) * 100 : 0;
 
@@ -291,7 +311,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
     let totalCompleted = 0;
     let totalExercises = 0;
-    const weeks = monthlyWorkouts.map(workout => {
+    const weeks = monthlyWorkouts.map((workout) => {
       const weekTotal = workout.workouts.reduce((sum, day) => sum + day.exercises.length, 0);
       const weekCompleted = workout.completedExercises.length;
       const weekPercentage = weekTotal > 0 ? (weekCompleted / weekTotal) * 100 : 0;
@@ -325,13 +345,13 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return days.map((day, index) => {
-      const dayWorkout = weeklyWorkout.workouts.find(w => w.day === day);
+      const dayWorkout = weeklyWorkout.workouts.find((w) => w.day === day);
       if (!dayWorkout) {
         return { day: dayLabels[index], completed: 0, total: 0, percentage: 0 };
       }
 
       const totalExercises = dayWorkout.exercises.length;
-      const completedExercises = dayWorkout.exercises.filter(exercise =>
+      const completedExercises = dayWorkout.exercises.filter((exercise) =>
         weeklyWorkout.completedExercises.includes(exercise.id)
       ).length;
 
@@ -342,7 +362,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         completed: completedExercises,
         total: totalExercises,
         percentage: Math.round(percentage),
-        exercises: dayWorkout.exercises
+        exercises: dayWorkout.exercises,
       };
     });
   },
@@ -356,11 +376,19 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   },
 
   resetWeeklyWorkout: async (userId: string) => {
-    try {
-      const currentWeekId = getISOWeekId();
-      const newWorkout = getDefaultWeeklyWorkout(userId);
-      const workoutRef = doc(db, WORKOUTS_COLLECTION, `${userId}_${currentWeekId}`);
+    const currentWeekId = getISOWeekId();
+    const newWorkout = getDefaultWeeklyWorkout(userId);
 
+    if (IS_DEMO_MODE) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(demoKey(currentWeekId), JSON.stringify(newWorkout));
+      }
+      set({ weeklyWorkout: newWorkout });
+      return;
+    }
+
+    try {
+      const workoutRef = doc(db, WORKOUTS_COLLECTION, `${userId}_${currentWeekId}`);
       await setDoc(workoutRef, newWorkout);
       set({ weeklyWorkout: newWorkout });
     } catch (error) {

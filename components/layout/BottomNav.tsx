@@ -17,40 +17,33 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t backdrop-blur-xl"
-      style={{
-        background: 'rgba(13, 27, 14, 0.95)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      aria-label="Primary navigation"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-rule"
+      style={{ background: 'var(--color-nav-bg)' }}
     >
-      <div className="flex items-center justify-around px-2 py-2 pb-8 max-w-lg mx-auto">
+      <div className="flex items-center justify-around px-2 py-2 pb-6 sm:pb-3 max-w-lg mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.path;
+          const isActive = pathname === item.path || pathname.startsWith(`${item.path}/`);
 
           return (
             <button
               key={item.path}
+              type="button"
               onClick={() => router.push(item.path)}
-              className="flex flex-col items-center py-1.5 px-3 rounded-xl transition-all duration-200"
-              style={{
-                color: isActive ? 'var(--accent-green)' : 'var(--text-muted)',
-              }}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1.5 px-3 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                isActive ? 'text-ink' : 'text-muted hover:text-ink-2'
+              }`}
             >
               <div
-                className="p-1.5 rounded-lg mb-0.5 transition-all duration-200"
-                style={{
-                  background: isActive ? 'rgba(0, 230, 118, 0.1)' : 'transparent',
-                }}
+                className={`p-1.5 rounded-lg mb-0.5 transition-colors ${
+                  isActive ? 'bg-accent-wash' : 'bg-transparent'
+                }`}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.5} />
+                <Icon size={19} strokeWidth={isActive ? 2.2 : 1.7} aria-hidden="true" />
               </div>
-              <span
-                className="text-[10px] font-semibold tracking-wide"
-                style={{
-                  color: isActive ? 'var(--accent-green)' : 'var(--text-muted)',
-                }}
-              >
+              <span className={`text-xs ${isActive ? 'font-semibold text-ink' : 'font-normal text-muted'}`}>
                 {item.name}
               </span>
             </button>

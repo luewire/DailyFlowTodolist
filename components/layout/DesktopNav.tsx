@@ -14,30 +14,23 @@ export function DesktopNav() {
   const pathname = usePathname();
 
   return (
-    <div className="hidden md:flex items-center gap-3 mb-6">
+    <div className="hidden md:flex items-center gap-2 mb-6">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = pathname === item.path;
-        
+
         return (
           <Link
             key={item.path}
             href={item.path}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-sm transition-all border ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-input transition-colors border whitespace-nowrap ${
               isActive
-                ? 'bg-blue-50 border-blue-300 shadow-md'
-                : 'bg-white border-gray-200 hover:shadow-md hover:border-blue-200'
+                ? 'bg-accent text-accent-ink border-accent'
+                : 'bg-paper-2 text-ink-2 border-rule hover:bg-paper-3 hover:text-ink'
             }`}
           >
-            <Icon 
-              size={20} 
-              className={isActive ? 'text-blue-600' : 'text-gray-600'} 
-            />
-            <span className={`font-medium ${
-              isActive ? 'text-blue-700' : 'text-gray-700'
-            }`}>
-              {item.name}
-            </span>
+            <Icon size={18} aria-hidden="true" />
+            <span className="text-sm font-medium">{item.name}</span>
           </Link>
         );
       })}

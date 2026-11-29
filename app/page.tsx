@@ -19,10 +19,13 @@ export default function Home() {
   }, [user, loading, router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="space-y-3">
-        <div className="h-12 w-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <p className="text-gray-600 text-center">Loading...</p>
+    <div className="min-h-dvh flex items-center justify-center bg-paper px-5">
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className="h-8 w-8 border-2 border-rule-2 border-t-accent rounded-full animate-spin"
+          aria-hidden="true"
+        />
+        <p className="text-sm text-muted">Loading…</p>
       </div>
     </div>
   );

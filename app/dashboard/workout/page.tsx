@@ -8,18 +8,7 @@ import { useHabitStore } from '@/store/habitStore';
 import { useWaterStore } from '@/store/waterStore';
 import { useWorkoutStore } from '@/store/workoutStore';
 import { calculateStreak } from '@/lib/utils/streak';
-
-interface Habit {
-  id: string;
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  iconBg: string;
-  streak: number;
-  progress: number;
-  progressLabel: string;
-  progressValue: string;
-}
+import { FitbitSyncBar } from '@/components/fitbit/FitbitSyncBar';
 
 export default function WorkoutPage() {
   const router = useRouter();
@@ -32,7 +21,7 @@ export default function WorkoutPage() {
   useEffect(() => {
     if (user) {
       fetchHabitData(user.uid, 'meditation', 15);
-      fetchHabitData(user.uid, 'running', 5); // 5km weekly goal
+      fetchHabitData(user.uid, 'running', 5);
       fetchWeeklyWater(user.uid);
       fetchWeeklyWorkout(user.uid);
     }
@@ -44,29 +33,27 @@ export default function WorkoutPage() {
     const runningTotal = getWeeklyTotal('running');
     const workoutProgress = getWorkoutProgress();
 
-    // Calculate streaks
     const waterStreak = weeklyWater ? calculateStreak(weeklyWater.days) : 0;
     const meditationStreak = habits['meditation'] ? calculateStreak(habits['meditation'].days) : 0;
     const runningStreak = habits['running'] ? calculateStreak(habits['running'].days) : 0;
 
     const workoutDaily = getWorkoutDaily();
-    const workoutStreak = calculateStreak(workoutDaily.map(d => ({
-      day: d.day,
-      total: d.completed,
-      goal: 1 // If they did at least 1 exercise
-    })));
+    const workoutStreak = calculateStreak(
+      workoutDaily.map((d) => ({
+        day: d.day,
+        total: d.completed,
+        goal: 1,
+      }))
+    );
 
-    // For Workout: days completed vs days with exercises
-    const workoutDaysWithExercises = workoutDaily.filter(d => d.total > 0).length;
-    const workoutDaysCompleted = workoutDaily.filter(d => d.percentage >= 100).length;
+    const workoutDaysCompleted = workoutDaily.filter((d) => d.percentage >= 100).length;
 
     return [
       {
         id: 'water',
         name: 'Drink Water',
-        description: 'Daily Goal: 2.5 Liters',
-        icon: <Droplet size={24} />,
-        iconBg: 'rgba(74, 144, 217, 0.2)',
+        description: 'Daily goal: 2.5 liters',
+        icon: <Droplet size={20} aria-hidden="true" />,
         streak: waterStreak,
         progress: waterProgress.percentage,
         progressLabel: 'Progress',
@@ -75,9 +62,8 @@ export default function WorkoutPage() {
       {
         id: 'meditation',
         name: 'Meditation',
-        description: 'Daily: 15 Minutes',
-        icon: <Flower2 size={24} />,
-        iconBg: 'rgba(232, 130, 94, 0.2)',
+        description: 'Daily goal: 15 minutes',
+        icon: <Flower2 size={20} aria-hidden="true" />,
         streak: meditationStreak,
         progress: meditationProgress.percentage,
         progressLabel: 'Progress',
@@ -87,19 +73,17 @@ export default function WorkoutPage() {
         id: 'workout',
         name: 'Workout',
         description: '6 days a week',
-        icon: <BicepsFlexed size={24} />,
-        iconBg: 'rgba(156, 106, 222, 0.2)',
+        icon: <BicepsFlexed size={20} aria-hidden="true" />,
         streak: workoutStreak,
         progress: workoutProgress.percentage,
-        progressLabel: 'Weekly Goal',
-        progressValue: `${workoutDaysCompleted} of 4`, // design shows "3 of 4"
+        progressLabel: 'Weekly goal',
+        progressValue: `${workoutDaysCompleted} of 4`,
       },
       {
         id: 'running',
         name: 'Running',
-        description: 'Weekly Goal: 5 km',
-        icon: <PersonStanding size={24} />,
-        iconBg: 'rgba(0, 230, 118, 0.2)',
+        description: 'Weekly goal: 5 km',
+        icon: <PersonStanding size={20} aria-hidden="true" />,
         streak: runningStreak,
         progress: Math.min(100, Math.round((runningTotal / 5) * 100)),
         progressLabel: 'Progress',
@@ -108,7 +92,7 @@ export default function WorkoutPage() {
     ];
   }, [habits, weeklyWater, weeklyWorkout, getWaterProgress, getHabitProgress, getWorkoutProgress, getWorkoutDaily, getWeeklyTotal]);
 
-  const activeCount = displayHabits.filter(h => h.streak > 0).length;
+  const activeCount = displayHabits.filter((h) => h.streak > 0).length;
 
   const handleHabitClick = (habitId: string) => {
     if (habitId === 'workout') {
@@ -123,97 +107,69 @@ export default function WorkoutPage() {
   };
 
   return (
-    <div className="py-4 sm:py-6">
-      {/* Header */}
-      <div className="mb-4 sm:mb-6">
-        <div className="flex items-center justify-between mb-1 sm:mb-2">
-          <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-            Your Habits
-          </h1>
-        </div>
-        <p className="text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+    <div className="py-2 sm:py-4">
+      <div className="mb-5">
+        <h1 className="text-2xl sm:text-3xl font-semibold mb-1 text-ink">
+          Your Habits
+        </h1>
+        <p className="text-sm text-muted num">
           Focusing on {activeCount} active routines
         </p>
       </div>
 
-      {/* Habits List */}
-      <div className="space-y-3 sm:space-y-4">
+      <div className="mb-5">
+        <FitbitSyncBar />
+      </div>
+
+      <div className="space-y-3">
         {displayHabits.map((habit) => (
           <button
+            type="button"
             key={habit.id}
             onClick={() => handleHabitClick(habit.id)}
-            className="w-full text-left rounded-2xl p-4 sm:p-5 border transition-all hover:scale-[1.02] active:scale-[0.98]"
-            style={{
-              background: 'var(--bg-card)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="w-full text-left rounded-card p-4 sm:p-5 border border-rule bg-paper-2 hover:border-rule-2 hover:bg-paper transition-colors cursor-pointer"
           >
-            {/* Top Section: Icon, Name, Streak */}
-            <div className="flex items-start gap-3 sm:gap-4 mb-3 sm:mb-4">
-              {/* Icon */}
-              <div
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center flex-shrink-0"
-                style={{
-                  background: habit.iconBg,
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {/* Scale icon based on container */}
-                {typeof habit.icon === 'object' && 'type' in habit.icon ? (
-                  habit.icon
-                ) : (
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center">
-                    {habit.icon}
-                  </div>
-                )}
+            <div className="flex items-start gap-3.5 mb-4">
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 bg-paper-3 text-ink">
+                {habit.icon}
               </div>
 
-              {/* Name and Description */}
               <div className="flex-1 min-w-0 pt-0.5">
-                <h3 className="text-base sm:text-lg font-bold mb-0.5 sm:mb-1 truncate" style={{ color: 'var(--text-primary)' }}>
+                <h3 className="text-base font-semibold mb-0.5 truncate text-ink">
                   {habit.name}
                 </h3>
-                <p className="text-[11px] sm:text-sm truncate" style={{ color: 'var(--text-muted)' }}>
+                <p className="text-xs sm:text-sm truncate text-muted">
                   {habit.description}
                 </p>
               </div>
 
-              {/* Streak */}
               <div className="flex flex-col items-end flex-shrink-0">
-                <div className="flex items-center gap-1 mb-0.5 sm:mb-1">
-                  <Flame size={14} className="sm:w-4 sm:h-4" style={{ color: 'var(--accent-green)' }} />
-                  <span className="text-lg sm:text-2xl font-bold lh-none" style={{ color: 'var(--accent-green)' }}>
+                <div className="flex items-center gap-1">
+                  <Flame size={15} className="text-ink-2" aria-hidden="true" />
+                  <span className="text-lg font-semibold text-ink num">
                     {habit.streak}
                   </span>
                 </div>
-                <p className="text-[8px] sm:text-[10px] tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>
-                  STREAK
-                </p>
+                <span className="text-xs text-muted">
+                  Streak
+                </span>
               </div>
             </div>
 
-            {/* Progress Section */}
             <div>
-              <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-                <span className="text-[10px] sm:text-xs" style={{ color: 'var(--text-muted)' }}>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs text-muted">
                   {habit.progressLabel}
                 </span>
-                <span className="text-xs sm:text-sm font-bold" style={{ color: 'var(--accent-green)' }}>
+                <span className="text-xs font-semibold text-ink num">
                   {habit.progressValue}
                 </span>
               </div>
 
-              {/* Progress Bar */}
-              <div
-                className="h-1.5 sm:h-2 rounded-full overflow-hidden"
-                style={{ background: 'rgba(90, 125, 94, 0.2)' }}
-              >
+              <div className="h-1.5 rounded-full overflow-hidden bg-paper-3">
                 <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${habit.progress}%`,
-                    background: 'var(--accent-green)',
-                  }}
+                  className="h-full rounded-full bg-accent transition-transform duration-300 origin-left"
+                  style={{ width: `${habit.progress}%` }}
                 />
               </div>
             </div>

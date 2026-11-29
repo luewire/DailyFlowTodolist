@@ -12,18 +12,40 @@ import { TaskSkeleton } from '@/components/ui/SkeletonLoader';
 import { Plus, ChevronRight, ChevronLeft, ClipboardList, X } from 'lucide-react';
 import { Priority, Task } from '@/types';
 
-// Get week days starting from Monday
+const toLocalDateKey = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const getTaskDateKey = (task: Task): string => {
+  if (task.dueDate) {
+    // Handle YYYY-MM-DD directly to avoid UTC timezone shift
+    const match = task.dueDate.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    const parsed = new Date(task.dueDate);
+    if (!isNaN(parsed.getTime())) return toLocalDateKey(parsed);
+  }
+  const created = new Date(task.createdAt);
+  return isNaN(created.getTime()) ? toLocalDateKey(new Date()) : toLocalDateKey(created);
+};
+
+const parseLocalDateKey = (key: string): Date => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
 const getWeekDays = () => {
   const days = [];
   const today = new Date();
-  const currentDay = today.getDay(); // 0=Sunday, 1=Monday, ..., 6=Saturday
+  const currentDay = today.getDay();
   const monday = new Date(today);
 
-  // Adjust to Monday (if today is Sunday, go back 6 days, otherwise go back currentDay-1 days)
   const daysToMonday = currentDay === 0 ? 6 : currentDay - 1;
   monday.setDate(today.getDate() - daysToMonday);
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     const day = new Date(monday);
     day.setDate(monday.getDate() + i);
     days.push(day);
@@ -31,16 +53,24 @@ const getWeekDays = () => {
 
   return days;
 };
+
 const QUOTES = [
-  { text: "By any means necessary", author: "Malcolm X" },
-  { text: "Focus on being productive instead of busy.", author: "Tim Ferriss" },
-  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
-  { text: "Small progress is still progress.", author: "Unknown" },
-  { text: "Your future is created by what you do today, not tomorrow.", author: "Robert Kiyosaki" },
-  { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
-  { text: "Dream big and dare to fail.", author: "Norman Vaughan" },
-  { text: "Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.", author: "Q.S. Al-Baqarah: 286" }
+  { text: 'By any means necessary', author: 'Malcolm X' },
+  { text: 'Focus on being productive instead of busy.', author: 'Tim Ferriss' },
+  { text: 'The only way to do great work is to love what you do.', author: 'Steve Jobs' },
+  { text: 'Small progress is still progress.', author: 'Unknown' },
+  { text: 'Your future is created by what you do today, not tomorrow.', author: 'Robert Kiyosaki' },
+  { text: 'Don’t watch the clock; do what it does. Keep going.', author: 'Sam Levenson' },
+  { text: 'Dream big and dare to fail.', author: 'Norman Vaughan' },
+  { text: 'Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.', author: 'Q.S. Al-Baqarah: 286' },
 ];
+
+const FILTER_LABELS: Record<Priority | 'all', string> = {
+  all: 'All',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
 
 export default function TasksPage() {
   const { user } = useAuth();
@@ -56,6 +86,8 @@ export default function TasksPage() {
     reorderTasks,
   } = useTaskStore();
 
+  const todayKey = toLocalDateKey(new Date());
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
   const [showAddForm, setShowAddForm] = useState(false);
   const [quote, setQuote] = useState({ text: '', author: '' });
   const [showCalendar, setShowCalendar] = useState(false);
@@ -63,7 +95,6 @@ export default function TasksPage() {
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<number | null>(null);
   const weekDays = getWeekDays();
-  const today = new Date().getDate();
 
   useEffect(() => {
     setQuote(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
@@ -75,18 +106,28 @@ export default function TasksPage() {
     }
   }, [user, fetchTasks]);
 
-  const filteredTasks = filterPriority === 'all'
-    ? tasks
-    : tasks.filter(t => t.priority === filterPriority);
+  // Filter tasks strictly to the selected date (defaults to today)
+  const dateTasks = tasks.filter((t) => getTaskDateKey(t) === selectedDateKey);
 
-  const completedCount = tasks.filter(t => t.completed).length;
-  const totalCount = tasks.length;
+  const filteredTasks =
+    filterPriority === 'all'
+      ? dateTasks
+      : dateTasks.filter((t) => t.priority === filterPriority);
+
+  const completedCount = dateTasks.filter((t) => t.completed).length;
+  const totalCount = dateTasks.length;
   const percentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const remaining = totalCount - completedCount;
 
+  const isViewingToday = selectedDateKey === todayKey;
+  const selectedDateObj = parseLocalDateKey(selectedDateKey);
+  const progressTitle = isViewingToday
+    ? 'Today’s Progress'
+    : `${selectedDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} Progress`;
+
   const handleAddTask = async (title: string, priority: Priority, dueDate?: string) => {
     if (user) {
-      await addTask(user.uid, title, priority, dueDate);
+      await addTask(user.uid, title, priority, dueDate || selectedDateKey);
     }
   };
 
@@ -108,7 +149,7 @@ export default function TasksPage() {
   if (loading && tasks.length === 0) {
     return (
       <div className="py-6">
-        <div className="space-y-4">
+        <div className="space-y-3">
           <TaskSkeleton />
           <TaskSkeleton />
           <TaskSkeleton />
@@ -118,260 +159,281 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="py-4 sm:py-6">
+    <div className="py-2 sm:py-4">
       {/* Header and Quote */}
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
+        <h1 className="text-2xl sm:text-3xl font-semibold mb-2 text-ink">
           Tasks
         </h1>
-        <div className="flex flex-col">
-          <p className="text-sm italic" style={{ color: 'var(--text-muted)' }}>
-            "{quote.text}"
-          </p>
-          <p className="text-xs font-medium mt-1" style={{ color: 'var(--accent-green)' }}>
-            — {quote.author}
-          </p>
-        </div>
+        {quote.text && (
+          <blockquote className="border-l-2 border-rule-2 pl-3.5 py-0.5">
+            <p className="text-sm text-ink-2">
+              “{quote.text}”
+            </p>
+            <footer className="text-xs text-muted mt-1">
+              {quote.author}
+            </footer>
+          </blockquote>
+        )}
       </div>
 
       {/* Month Label */}
-      <div className="flex items-center justify-between mb-3 sm:mb-4">
-        <h2 className="text-sm sm:text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-          {new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}
-        </h2>
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-semibold text-ink">
+            {selectedDateObj.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
+          </h2>
+          {!isViewingToday && (
+            <button
+              type="button"
+              onClick={() => setSelectedDateKey(todayKey)}
+              className="text-xs font-medium px-2 py-0.5 rounded-full bg-paper-3 text-ink hover:bg-rule transition-colors cursor-pointer"
+            >
+              Back to today
+            </button>
+          )}
+        </div>
         <button
-          className="text-sm font-medium flex items-center gap-1"
-          style={{ color: 'var(--accent-green)' }}
+          type="button"
+          className="text-sm font-medium text-ink-2 hover:text-ink flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-paper-3 transition-colors cursor-pointer"
           onClick={() => {
             setShowCalendar(!showCalendar);
-            setCalendarMonth(new Date().getMonth());
-            setCalendarYear(new Date().getFullYear());
+            setCalendarMonth(selectedDateObj.getMonth());
+            setCalendarYear(selectedDateObj.getFullYear());
             setSelectedCalendarDate(null);
           }}
         >
-          {showCalendar ? 'Hide Calendar' : 'View Calendar'}
-          {showCalendar ? <X size={14} /> : <ChevronRight size={14} />}
+          {showCalendar ? 'Hide calendar' : 'View calendar'}
+          {showCalendar ? <X size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
         </button>
       </div>
 
       {/* Calendar */}
-      {showCalendar && (() => {
-        const firstDay = new Date(calendarYear, calendarMonth, 1);
-        const lastDay = new Date(calendarYear, calendarMonth + 1, 0);
-        const startDow = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1; // Monday-based
-        const daysInMonth = lastDay.getDate();
-        const todayDate = new Date();
-        const isCurrentMonth = calendarMonth === todayDate.getMonth() && calendarYear === todayDate.getFullYear();
-        const monthName = firstDay.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      {showCalendar &&
+        (() => {
+          const firstDay = new Date(calendarYear, calendarMonth, 1);
+          const lastDay = new Date(calendarYear, calendarMonth + 1, 0);
+          const startDow = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+          const daysInMonth = lastDay.getDate();
+          const monthName = firstDay.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+          const monthPrefix = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-`;
 
-        // Count tasks per day - use dueDate if available, otherwise createdAt
-        const tasksByDay: Record<number, { total: number; completed: number }> = {};
-        tasks.forEach(t => {
-          const d = t.dueDate ? new Date(t.dueDate) : new Date(t.createdAt);
-          if (d.getMonth() === calendarMonth && d.getFullYear() === calendarYear) {
-            const day = d.getDate();
-            if (!tasksByDay[day]) tasksByDay[day] = { total: 0, completed: 0 };
-            tasksByDay[day].total++;
-            if (t.completed) tasksByDay[day].completed++;
-          }
-        });
+          const tasksByDay: Record<number, { total: number; completed: number }> = {};
+          tasks.forEach((t) => {
+            const key = getTaskDateKey(t);
+            if (key.startsWith(monthPrefix)) {
+              const day = Number(key.slice(8, 10));
+              if (!tasksByDay[day]) tasksByDay[day] = { total: 0, completed: 0 };
+              tasksByDay[day].total++;
+              if (t.completed) tasksByDay[day].completed++;
+            }
+          });
 
-        const cells = [];
-        for (let i = 0; i < startDow; i++) cells.push(null);
-        for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+          const cells = [];
+          for (let i = 0; i < startDow; i++) cells.push(null);
+          for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
-        return (
-          <div
-            className="rounded-2xl p-4 sm:p-5 mb-4 border overflow-hidden animate-slide-down"
-            style={{
-              background: 'linear-gradient(145deg, rgba(20, 35, 25, 0.95), rgba(12, 22, 15, 0.98))',
-              borderColor: 'rgba(0, 230, 118, 0.08)',
-              boxShadow: '0 4px 24px rgba(0, 0, 0, 0.3)',
-            }}
-          >
-            {/* Month navigation */}
-            <div className="flex items-center justify-between mb-4">
-              <button
-                onClick={() => {
-                  if (calendarMonth === 0) { setCalendarMonth(11); setCalendarYear(y => y - 1); }
-                  else setCalendarMonth(m => m - 1);
-                }}
-                className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
-                style={{ background: 'rgba(255,255,255,0.05)' }}
-              >
-                <ChevronLeft size={16} style={{ color: 'var(--text-muted)' }} />
-              </button>
-              <h3 className="text-sm sm:text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                {monthName}
-              </h3>
-              <button
-                onClick={() => {
-                  if (calendarMonth === 11) { setCalendarMonth(0); setCalendarYear(y => y + 1); }
-                  else setCalendarMonth(m => m + 1);
-                }}
-                className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
-                style={{ background: 'rgba(255,255,255,0.05)' }}
-              >
-                <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
-              </button>
-            </div>
+          return (
+            <div className="rounded-card p-4 sm:p-5 mb-5 border border-rule bg-paper-2 animate-slide-down">
+              {/* Month navigation */}
+              <div className="flex items-center justify-between mb-4">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={() => {
+                    if (calendarMonth === 0) {
+                      setCalendarMonth(11);
+                      setCalendarYear((y) => y - 1);
+                    } else {
+                      setCalendarMonth((m) => m - 1);
+                    }
+                    setSelectedCalendarDate(null);
+                  }}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center bg-paper-3 text-ink-2 hover:text-ink transition-colors cursor-pointer"
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <h3 className="text-sm sm:text-base font-semibold text-ink">
+                  {monthName}
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  onClick={() => {
+                    if (calendarMonth === 11) {
+                      setCalendarMonth(0);
+                      setCalendarYear((y) => y + 1);
+                    } else {
+                      setCalendarMonth((m) => m + 1);
+                    }
+                    setSelectedCalendarDate(null);
+                  }}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center bg-paper-3 text-ink-2 hover:text-ink transition-colors cursor-pointer"
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
 
-            {/* Day headers */}
-            <div className="grid grid-cols-7 gap-1 mb-2">
-              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => (
-                <div key={d} className="text-center text-[9px] sm:text-[10px] font-bold tracking-wider"
-                  style={{ color: 'rgba(255,255,255,0.2)' }}>
-                  {d}
-                </div>
-              ))}
-            </div>
+              {/* Day headers */}
+              <div className="grid grid-cols-7 gap-1 mb-2">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                  <div key={d} className="text-center text-xs font-medium text-muted">
+                    {d}
+                  </div>
+                ))}
+              </div>
 
-            {/* Day grid */}
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((day, idx) => {
-                if (day === null) return <div key={`e-${idx}`} className="aspect-square" />;
+              {/* Day grid */}
+              <div className="grid grid-cols-7 gap-1">
+                {cells.map((day, idx) => {
+                  if (day === null) return <div key={`e-${idx}`} className="aspect-square" />;
 
-                const isToday = isCurrentMonth && day === todayDate.getDate();
-                const info = tasksByDay[day];
-                const hasTask = info && info.total > 0;
-                const allDone = hasTask && info.completed === info.total;
+                  const cellDateKey = `${monthPrefix}${String(day).padStart(2, '0')}`;
+                  const isToday = cellDateKey === todayKey;
+                  const info = tasksByDay[day];
+                  const hasTask = info && info.total > 0;
+                  const isSelected = selectedCalendarDate === day || selectedDateKey === cellDateKey;
 
-                return (
-                  <div
-                    key={`d-${day}`}
-                    className="aspect-square rounded-lg flex flex-col items-center justify-center relative transition-all cursor-pointer"
-                    onClick={() => setSelectedCalendarDate(selectedCalendarDate === day ? null : day)}
-                    style={{
-                      background: selectedCalendarDate === day
-                        ? 'rgba(0, 230, 118, 0.25)'
-                        : isToday
-                          ? 'rgba(0, 230, 118, 0.15)'
-                          : hasTask
-                            ? 'rgba(255, 255, 255, 0.04)'
-                            : 'rgba(255, 255, 255, 0.02)',
-                      border: selectedCalendarDate === day
-                        ? '1.5px solid rgba(0, 230, 118, 0.7)'
-                        : isToday
-                          ? '1.5px solid rgba(0, 230, 118, 0.5)'
-                          : '1px solid rgba(255,255,255,0.03)',
-                    }}
-                  >
-                    <span
-                      className="text-xs sm:text-sm font-medium"
-                      style={{
-                        color: selectedCalendarDate === day || isToday ? '#00E676' : hasTask ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.5)',
+                  return (
+                    <button
+                      type="button"
+                      key={`d-${day}`}
+                      onClick={() => {
+                        setSelectedCalendarDate(selectedCalendarDate === day ? null : day);
+                        setSelectedDateKey(cellDateKey);
                       }}
+                      className={`aspect-square rounded-lg flex flex-col items-center justify-center relative transition-colors cursor-pointer border ${
+                        isSelected
+                          ? 'bg-accent text-accent-ink border-accent'
+                          : isToday
+                            ? 'bg-accent-wash text-ink border-accent'
+                            : hasTask
+                              ? 'bg-paper text-ink border-rule'
+                              : 'bg-transparent text-muted border-transparent hover:bg-paper-3'
+                      }`}
                     >
-                      {day}
-                    </span>
-                    {/* Task indicator dots */}
-                    {hasTask && (
-                      <div className="flex gap-0.5 mt-0.5">
-                        {Array.from({ length: Math.min(info.total, 3) }).map((_, i) => (
-                          <div
-                            key={i}
-                            className="w-1 h-1 rounded-full"
-                            style={{
-                              background: i < info.completed ? '#00E676' : 'rgba(255,255,255,0.2)',
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Legend */}
-            <div className="flex items-center gap-4 mt-4 pt-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-              <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#00E676' }} />
-                <span className="text-[9px] sm:text-[10px]" style={{ color: 'var(--text-muted)' }}>Completed</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.2)' }} />
-                <span className="text-[9px] sm:text-[10px]" style={{ color: 'var(--text-muted)' }}>Pending</span>
-              </div>
-              <div className="flex items-center gap-1.5 ml-auto">
-                <div className="w-3 h-3 rounded border" style={{ borderColor: 'rgba(0,230,118,0.5)', background: 'rgba(0,230,118,0.15)' }} />
-                <span className="text-[9px] sm:text-[10px]" style={{ color: 'var(--text-muted)' }}>Today</span>
-              </div>
-            </div>
-
-            {/* Selected date tasks */}
-            {selectedCalendarDate && (() => {
-              const dayTasks = tasks.filter(t => {
-                const d = t.dueDate ? new Date(t.dueDate) : new Date(t.createdAt);
-                return d.getDate() === selectedCalendarDate && d.getMonth() === calendarMonth && d.getFullYear() === calendarYear;
-              });
-
-              return (
-                <div className="mt-4 pt-4 border-t animate-fade-in" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-xs sm:text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                      Tasks on {selectedCalendarDate} {firstDay.toLocaleString('en-US', { month: 'short' })}
-                    </h4>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-medium"
-                      style={{ background: 'rgba(0,230,118,0.1)', color: 'var(--accent-green)' }}>
-                      {dayTasks.length} task{dayTasks.length !== 1 ? 's' : ''}
-                    </span>
-                  </div>
-                  {dayTasks.length === 0 ? (
-                    <p className="text-xs py-3 text-center" style={{ color: 'var(--text-muted)' }}>No tasks on this date</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {dayTasks.map(t => (
-                        <div key={t.id} className="flex items-center gap-2.5 p-2.5 rounded-lg"
-                          style={{ background: 'rgba(255,255,255,0.03)' }}>
-                          <div className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ background: t.completed ? '#00E676' : t.priority === 'high' ? '#FF5252' : t.priority === 'medium' ? '#FFB74D' : 'rgba(255,255,255,0.3)' }} />
-                          <span className={`text-xs sm:text-sm flex-1 ${t.completed ? 'line-through' : ''}`}
-                            style={{ color: t.completed ? 'var(--text-muted)' : 'var(--text-primary)' }}>
-                            {t.title}
-                          </span>
-                          <span className="text-[9px] sm:text-[10px] font-medium"
-                            style={{ color: t.completed ? '#00E676' : 'var(--text-muted)' }}>
-                            {t.completed ? '✓ Done' : 'Pending'}
-                          </span>
+                      <span className="text-xs sm:text-sm font-medium num">
+                        {day}
+                      </span>
+                      {hasTask && (
+                        <div className="flex gap-0.5 mt-0.5" aria-hidden="true">
+                          {Array.from({ length: Math.min(info.total, 3) }).map((_, i) => (
+                            <span
+                              key={i}
+                              className={`w-1 h-1 rounded-full ${
+                                isSelected
+                                  ? i < info.completed
+                                    ? 'bg-accent-ink'
+                                    : 'bg-graphite-muted'
+                                  : i < info.completed
+                                    ? 'bg-accent'
+                                    : 'bg-rule-2'
+                              }`}
+                            />
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        );
-      })()}
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-      {/* Calendar Week Strip */}
-      <div className="flex gap-2 sm:gap-3 mb-4 sm:mb-6 overflow-x-auto pb-2 no-scrollbar">
+              {/* Legend */}
+              <div className="flex items-center gap-4 mt-4 pt-3 border-t border-rule text-xs text-muted">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" />
+                  <span>Completed</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rule-2" aria-hidden="true" />
+                  <span>Pending</span>
+                </div>
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="w-3 h-3 rounded border border-accent bg-accent-wash" aria-hidden="true" />
+                  <span>Today</span>
+                </div>
+              </div>
+
+              {/* Selected date tasks */}
+              {selectedCalendarDate &&
+                (() => {
+                  const targetKey = `${monthPrefix}${String(selectedCalendarDate).padStart(2, '0')}`;
+                  const dayTasks = tasks.filter((t) => getTaskDateKey(t) === targetKey);
+
+                  return (
+                    <div className="mt-4 pt-4 border-t border-rule animate-fade-in">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-sm font-semibold text-ink">
+                          Tasks on {selectedCalendarDate}{' '}
+                          {firstDay.toLocaleString('en-US', { month: 'short' })}
+                        </h4>
+                        <span className="text-xs px-2.5 py-0.5 rounded-full font-medium bg-paper-3 text-ink-2 num">
+                          {dayTasks.length} task{dayTasks.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      {dayTasks.length === 0 ? (
+                        <p className="text-xs py-3 text-center text-muted">
+                          No tasks on this date
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-rule">
+                          {dayTasks.map((t) => (
+                            <div key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <span
+                                className={`text-sm flex-1 ${
+                                  t.completed ? 'line-through text-muted' : 'text-ink'
+                                }`}
+                              >
+                                {t.title}
+                              </span>
+                              <span
+                                className={`text-xs font-medium ${
+                                  t.completed ? 'text-ink' : 'text-muted'
+                                }`}
+                              >
+                                {t.completed ? 'Done' : 'Pending'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+            </div>
+          );
+        })()}
+
+      {/* Calendar Week Strip (Mon–Sun) */}
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 mb-5">
         {weekDays.map((date, idx) => {
-          const isToday = date.getDate() === today;
-          const dayNames = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+          const dayKey = toLocalDateKey(date);
+          const isSelected = dayKey === selectedDateKey;
+          const isToday = dayKey === todayKey;
+          const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
           return (
             <button
-              key={idx}
-              className="flex flex-col items-center justify-center min-w-[50px] sm:min-w-[60px] h-[60px] sm:h-[70px] rounded-xl sm:rounded-2xl transition-all duration-200"
-              style={{
-                background: isToday ? 'var(--accent-green)' : 'var(--bg-card)',
-                borderWidth: '1px',
-                borderStyle: 'solid',
-                borderColor: isToday ? 'var(--accent-green)' : 'var(--border-subtle)',
-              }}
+              type="button"
+              key={dayKey}
+              onClick={() => setSelectedDateKey(dayKey)}
+              aria-pressed={isSelected}
+              className={`flex flex-col items-center justify-center py-2.5 rounded-card transition-colors border cursor-pointer ${
+                isSelected
+                  ? 'bg-accent text-accent-ink border-accent'
+                  : isToday
+                    ? 'bg-accent-wash text-ink border-accent'
+                    : 'bg-paper-2 text-ink border-rule hover:bg-paper-3'
+              }`}
             >
               <span
-                className="text-[9px] sm:text-[10px] font-bold tracking-wider mb-0.5 sm:mb-1"
-                style={{ color: isToday ? 'var(--bg-primary)' : 'var(--text-muted)' }}
+                className={`text-xs mb-0.5 ${
+                  isSelected ? 'text-graphite-muted' : 'text-muted'
+                }`}
               >
                 {dayNames[idx]}
               </span>
-              <span
-                className="text-lg sm:text-xl font-bold"
-                style={{ color: isToday ? 'var(--bg-primary)' : 'var(--text-primary)' }}
-              >
+              <span className="text-base sm:text-lg font-semibold num">
                 {date.getDate()}
               </span>
             </button>
@@ -379,46 +441,34 @@ export default function TasksPage() {
         })}
       </div>
 
-      {/* Today's Progress Card */}
-      <div
-        className="rounded-2xl p-4 sm:p-5 mb-4 sm:mb-6 border"
-        style={{
-          background: 'var(--bg-card)',
-          borderColor: 'var(--border-subtle)',
-        }}
-      >
-        <h3 className="text-sm sm:text-base font-bold mb-3" style={{ color: 'var(--text-primary)' }}>
-          Today's Progress
-        </h3>
+      {/* Progress Card */}
+      <div className="rounded-card p-5 mb-5 border border-rule bg-paper-2">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex-1">
-            <p className="text-[10px] sm:text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-semibold mb-1 text-ink">
+              {progressTitle}
+            </h3>
+            <p className="text-sm mb-3 text-ink-2 num">
               {completedCount} of {totalCount} tasks completed
             </p>
-            <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold"
-              style={{
-                background: 'rgba(0, 230, 118, 0.15)',
-                color: 'var(--accent-green)',
-              }}
-            >
-              <svg width="6" height="6" viewBox="0 0 8 8">
-                <circle cx="4" cy="4" r="4" fill="currentColor" />
-              </svg>
-              ON TRACK
-            </div>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-paper-3 text-ink">
+              {totalCount === 0 ? 'No tasks' : percentage === 100 ? 'All done' : 'On track'}
+            </span>
           </div>
 
-          {/* Circular Progress */}
-          <div className="relative w-16 h-16 sm:w-24 sm:h-24 flex-shrink-0">
-            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 96 96">
+          <div className="relative w-20 h-20 flex-shrink-0">
+            <svg
+              className="w-full h-full transform -rotate-90"
+              viewBox="0 0 96 96"
+              aria-hidden="true"
+            >
               <circle
                 cx="48"
                 cy="48"
                 r="38"
                 fill="none"
                 strokeWidth="6"
-                style={{ stroke: 'var(--border-subtle)' }}
+                style={{ stroke: 'var(--color-paper-3)' }}
               />
               <circle
                 cx="48"
@@ -428,15 +478,15 @@ export default function TasksPage() {
                 strokeWidth="6"
                 strokeLinecap="round"
                 style={{
-                  stroke: 'var(--accent-green)',
+                  stroke: 'var(--color-accent)',
                   strokeDasharray: `${2 * Math.PI * 38}`,
                   strokeDashoffset: `${2 * Math.PI * 38 * (1 - percentage / 100)}`,
-                  transition: 'stroke-dashoffset 0.5s ease',
+                  transition: 'stroke-dashoffset 0.4s ease',
                 }}
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-sm sm:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              <span className="text-base font-semibold text-ink num">
                 {percentage}%
               </span>
             </div>
@@ -445,36 +495,36 @@ export default function TasksPage() {
       </div>
 
       {/* Priority Filters */}
-      <div className="flex gap-2 mb-4 sm:mb-6 overflow-x-auto pb-1 no-scrollbar">
-        {['all', 'high', 'medium', 'low'].map((p) => (
-          <button
-            key={p}
-            onClick={() => setFilterPriority(p as Priority | 'all')}
-            className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-xs font-bold transition-all border whitespace-nowrap"
-            style={{
-              background: filterPriority === p
-                ? (p === 'high' ? 'rgba(239, 68, 68, 0.15)' : p === 'medium' ? 'rgba(245, 158, 11, 0.15)' : p === 'low' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(0, 230, 118, 0.15)')
-                : 'var(--bg-card)',
-              borderColor: filterPriority === p
-                ? (p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : p === 'low' ? '#3b82f6' : 'var(--accent-green)')
-                : 'var(--border-subtle)',
-              color: filterPriority === p
-                ? (p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : p === 'low' ? '#3b82f6' : 'var(--accent-green)')
-                : 'var(--text-muted)',
-            }}
-          >
-            {p.toUpperCase()}
-          </button>
-        ))}
+      <div className="flex gap-2 mb-5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filter by priority">
+        {(['all', 'high', 'medium', 'low'] as const).map((p) => {
+          const isActive = filterPriority === p;
+          return (
+            <button
+              type="button"
+              key={p}
+              onClick={() => setFilterPriority(p)}
+              aria-pressed={isActive}
+              className={`min-h-[36px] px-4 py-1.5 rounded-full text-sm font-medium transition-colors border whitespace-nowrap cursor-pointer ${
+                isActive
+                  ? 'bg-accent text-accent-ink border-accent'
+                  : 'bg-paper-2 text-ink-2 border-rule hover:bg-paper-3 hover:text-ink'
+              }`}
+            >
+              {FILTER_LABELS[p]}
+            </button>
+          );
+        })}
       </div>
 
       {/* Your Tasks Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-          Your Tasks
+      <div className="flex items-center justify-between mb-3.5">
+        <h3 className="text-base font-semibold text-ink">
+          {isViewingToday
+            ? 'Your Tasks'
+            : `Tasks for ${selectedDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
         </h3>
-        <span className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          {remaining} Remaining
+        <span className="text-sm text-muted num">
+          {remaining} remaining
         </span>
       </div>
 
@@ -491,9 +541,9 @@ export default function TasksPage() {
       {/* Tasks List */}
       {filteredTasks.length === 0 ? (
         <EmptyState
-          icon={<ClipboardList size={40} />}
-          title="No tasks yet"
-          description="Create your first task to get started!"
+          icon={<ClipboardList size={36} aria-hidden="true" />}
+          title={isViewingToday ? 'No tasks for today' : 'No tasks on this date'}
+          description="Create a task for this day or pick another date."
           action={
             !showAddForm && (
               <Button onClick={() => setShowAddForm(true)}>
@@ -509,7 +559,7 @@ export default function TasksPage() {
               <div
                 {...provided.droppableProps}
                 ref={provided.innerRef}
-                className="space-y-3"
+                className="space-y-2.5"
               >
                 {filteredTasks.map((task, index) => (
                   <Draggable key={task.id} draggableId={task.id} index={index}>
@@ -518,7 +568,7 @@ export default function TasksPage() {
                         ref={provided.innerRef}
                         {...provided.draggableProps}
                         {...provided.dragHandleProps}
-                        className={snapshot.isDragging ? 'opacity-50' : ''}
+                        className={snapshot.isDragging ? 'opacity-60' : ''}
                       >
                         <TaskItem
                           task={task}
@@ -539,15 +589,13 @@ export default function TasksPage() {
       {/* FAB Add Button */}
       {!showAddForm && (
         <button
+          type="button"
           onClick={() => setShowAddForm(true)}
-          className="fixed bottom-28 right-6 w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-2xl flex items-center justify-center transition-all duration-200 active:scale-95 z-40"
-          style={{
-            background: 'var(--accent-green)',
-            color: 'var(--bg-primary)',
-            boxShadow: '0 8px 24px rgba(0, 230, 118, 0.4)',
-          }}
+          aria-label="Add new task"
+          className="fixed bottom-24 right-5 sm:right-8 w-13 h-13 rounded-full bg-accent text-accent-ink hover:bg-accent-2 flex items-center justify-center transition-colors transition-transform active:scale-95 z-40 cursor-pointer"
+          style={{ boxShadow: 'var(--shadow-raised)' }}
         >
-          <Plus className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={3} />
+          <Plus className="w-5 h-5" strokeWidth={2.5} aria-hidden="true" />
         </button>
       )}
     </div>

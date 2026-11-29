@@ -1,16 +1,17 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  signInWithEmailAndPassword, 
+import {
+  signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   signInWithPopup,
   GoogleAuthProvider,
-  User as FirebaseUser
+  User as FirebaseUser,
 } from 'firebase/auth';
 import { auth } from '@/app/config/firebase';
+import { IS_DEMO_MODE } from '@/lib/demoMode';
 
 interface User {
   uid: string;
@@ -27,6 +28,13 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
+const DEMO_USER_KEY = 'dailyflow_demo_user';
+const DEFAULT_DEMO_USER: User = {
+  uid: 'demo-user',
+  email: 'zen@dailyflow.local',
+  username: 'zen',
+};
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -34,13 +42,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Listen to Firebase auth state changes
+    if (IS_DEMO_MODE) {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(DEMO_USER_KEY) : null;
+      if (saved) {
+        try {
+          setUser(JSON.parse(saved));
+        } catch {
+          setUser(DEFAULT_DEMO_USER);
+        }
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
       if (firebaseUser) {
         setUser({
           uid: firebaseUser.uid,
           email: firebaseUser.email || '',
-          username: firebaseUser.email?.split('@')[0] || 'User'
+          username: firebaseUser.email?.split('@')[0] || 'User',
         });
       } else {
         setUser(null);
@@ -52,11 +74,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    if (IS_DEMO_MODE) {
+      const cleanName = email.trim() ? email.trim().split('@')[0] : 'zen';
+      const demoUser: User = {
+        uid: 'demo-user',
+        email: email.trim() || 'zen@dailyflow.local',
+        username: cleanName,
+      };
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(demoUser));
+      setUser(demoUser);
+      return;
+    }
+
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (error: any) {
       console.error('Sign in error:', error);
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+      if (
+        error.code === 'auth/invalid-credential' ||
+        error.code === 'auth/user-not-found' ||
+        error.code === 'auth/wrong-password'
+      ) {
         throw new Error('Username atau password salah');
       } else if (error.code === 'auth/invalid-email') {
         throw new Error('Format email tidak valid');
@@ -69,6 +107,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUp = async (email: string, password: string) => {
+    if (IS_DEMO_MODE) {
+      await signIn(email, password);
+      return;
+    }
+
     try {
       await createUserWithEmailAndPassword(auth, email, password);
     } catch (error: any) {
@@ -86,6 +129,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
+    if (IS_DEMO_MODE) {
+      localStorage.setItem(DEMO_USER_KEY, JSON.stringify(DEFAULT_DEMO_USER));
+      setUser(DEFAULT_DEMO_USER);
+      return;
+    }
+
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
@@ -102,6 +151,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    if (IS_DEMO_MODE) {
+      localStorage.removeItem(DEMO_USER_KEY);
+      setUser(null);
+      return;
+    }
+
     try {
       await firebaseSignOut(auth);
     } catch (error) {

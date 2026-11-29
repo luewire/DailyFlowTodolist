@@ -32,44 +32,31 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <div
         className="absolute inset-0"
-        style={{ background: 'rgba(0, 0, 0, 0.7)', backdropFilter: 'blur(4px)' }}
+        style={{ background: 'var(--color-overlay)' }}
         onClick={onClose}
       />
 
-      {/* Modal */}
       <div
-        className="relative rounded-2xl shadow-2xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-hidden border animate-scale-up"
-        style={{
-          background: 'var(--bg-secondary)',
-          borderColor: 'var(--border-subtle)',
-        }}
+        className="relative rounded-card max-w-2xl w-full mx-4 max-h-[90vh] overflow-hidden border border-rule bg-paper-2 animate-scale-up"
       >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between p-5 border-b"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <h2
-            className="text-lg font-bold"
-            style={{ color: 'var(--text-primary)' }}
-          >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-rule">
+          <h2 className="text-lg font-semibold text-ink">
             {title}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg transition-colors"
-            style={{ color: 'var(--text-muted)' }}
+            aria-label="Close modal"
+            className="p-2 rounded-lg text-muted hover:text-ink hover:bg-paper-3 transition-colors cursor-pointer"
           >
-            <X size={20} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-5 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-5 overflow-y-auto max-h-[calc(90vh-96px)]">
           {children}
         </div>
       </div>
